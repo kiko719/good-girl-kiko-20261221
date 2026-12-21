@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Good Girl inspired-by kitchen perfumery recipe, at most 1000 characters."""
-
+"""Good Girl inspired-by kitchen perfumery entry (stdlib only)."""
 import os
+from pathlib import Path
 
 TEXT = """GOOD GIRL, INSPIRED - 10 g kitchen batch (not the original)
 Notes only: almond, coffee, tuberose, jasmine sambac, tonka bean, cacao, vanilla.
@@ -17,25 +17,58 @@ after day 14, best at day 21 as coffee-almond softens into the florals.
 Safety: patch-test one drop on inner elbow, wait 24 hours; stop if
 itching or redness. Keep off broken skin, away from eyes and flame.
 Inspired-by study blend only - never sell as the branded perfume."""
-MAX_CHARS = 1000
+
+REQUIRED_NOTES = (
+    "almond",
+    "coffee",
+    "tuberose",
+    "jasmine sambac",
+    "tonka bean",
+    "cacao",
+    "vanilla",
+)
+
+# Grams per ingredient in the 10 g kitchen batch; alcohol included last.
+INGREDIENT_GRAMS = {
+    "almond oil": 0.6,
+    "coffee absolute": 0.4,
+    "tuberose absolute": 1.2,
+    "jasmine sambac absolute": 1.0,
+    "tonka bean\nabsolute": 0.8,
+    "cacao absolute": 0.5,
+    "vanilla absolute": 1.5,
+    "perfumer's alcohol": 4.0,
+}
 
 
 def validate(text):
-    assert text == text.strip()
-    for note in ("almond", "coffee", "tuberose", "jasmine sambac",
-                 "tonka bean", "cacao", "vanilla"):
-        assert note in text, note
-    assert "patch-test" in text and "14 days" in text
-    assert 1 <= len(text) <= MAX_CHARS, len(text)
-    return len(text)
+    lowered = text.lower()
+    missing = [note for note in REQUIRED_NOTES if note not in lowered]
+    if missing:
+        raise ValueError(f"missing required notes: {missing}")
+    if "patch-test" not in lowered:
+        raise ValueError("patch-test safety step is required")
+    if "14 days" not in lowered:
+        raise ValueError("14 days maceration/curing time is required")
+    if len(text) > 1000:
+        raise ValueError(f"entry exceeds 1000 chars: {len(text)}")
+    total_grams = round(sum(INGREDIENT_GRAMS.values()), 10)
+    if total_grams != 10.0:
+        raise ValueError(f"ingredient grams must total 10.0 g, got {total_grams}")
+    for ingredient, grams in INGREDIENT_GRAMS.items():
+        expected = f"{ingredient} {grams:.1f} g"
+        if expected not in lowered:
+            raise ValueError(f"missing ingredient amount: {expected!r}")
+    if "10.0 g total" not in lowered:
+        raise ValueError("stated 10.0 g total is required")
+    return text
 
 
 def main():
-    validate(TEXT)
-    out = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, "entry.txt"), "w", encoding="utf-8") as fh:
-        fh.write(TEXT + "\n")
+    text = validate(TEXT)
+    output_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "entry.txt").write_text(text + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
